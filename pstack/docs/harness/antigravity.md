@@ -18,8 +18,8 @@ pstack skills use Cursor names. In Antigravity, read this file once per session,
 | Cursor | Antigravity |
 | --- | --- |
 | `subagent_type: generalPurpose` | Built-in `TypeName: "self"` for write-capable tasks, or `"research"` for read-only exploration. |
-| `poteto-agent` | Plugin subagent `TypeName: "poteto-agent"` with `Model: "inherit"`. Quota note: Antigravity may bill custom/plugin agents at a higher quota rate; if avoiding custom-agent quota overhead, spawn `TypeName: "self"` and open `Prompt` with `Read <pstack>/skills/poteto-mode/worker.md before anything else.` followed by the absolute path to `<pstack>/skills/poteto-mode/SKILL.md` to read in full (including Principles). |
-| `comment-sicko` | Plugin subagent `TypeName: "comment-sicko"` with `Model: "inherit"` (or `TypeName: "self"` with the full `<pstack>/agents/comment-sicko.md` prompt and scope if avoiding custom-agent overhead). |
+| `poteto-agent` | Plugin subagent `TypeName: "poteto-agent"` with `Model: "inherit"` (or built-in `TypeName: "self"` opening `Prompt` with `Read <pstack>/skills/poteto-mode/worker.md before anything else.` and the absolute path to `<pstack>/skills/poteto-mode/SKILL.md`). |
+| `comment-sicko` | Plugin subagent `TypeName: "comment-sicko"` with `Model: "inherit"` (or built-in `TypeName: "self"` with the full `<pstack>/agents/comment-sicko.md` prompt and scope). |
 | `readonly: true` | `TypeName: "research"` (runs in a read-only sandbox with no network access). |
 | `readonly: false` | `TypeName: "self"` or `TypeName: "poteto-agent"`. |
 | `environment: "cloud"` | No remote Cursor cloud workers. Use `Workspace: "branch"` for an isolated Git worktree, or `Workspace: "share"` for shared directory storage. |
