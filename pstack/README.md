@@ -31,6 +31,16 @@ claude code prefixes plugin commands and agents, so `/poteto-mode` is `/pstack:p
 
 claude code installs a generated copy of pstack, including this readme and the guide, from [`harness/pstack/`](https://github.com/cursor/plugins/tree/main/harness/pstack) at the repository root. after you change pstack, run `node scripts/generate-pstack-harness-trees.mjs` from the repository root and commit the result. ci fails while the generated copy is out of date.
 
+in antigravity (app, cli, and ide), install the generated native plugin tree at `harness/pstack/antigravity` (for example by symlinking it to `~/.gemini/config/plugins/pstack` or running `agy plugin install ./harness/pstack/antigravity`). the [antigravity adapter](./docs/harness/antigravity.md) maps cursor tool names, subagents, paths, and model inheritance.
+
+in devin (cli, desktop, and cloud), install the generated native plugin tree at `harness/pstack/devin`:
+
+```bash
+devin plugins install kurerere/plugins#harness/pstack/devin
+```
+
+devin prefixes plugin skills (for example `/pstack:poteto-mode`), and the [devin adapter](./docs/harness/devin.md) maps cursor tools, subagents, and cloud-session fallbacks.
+
 ## get started
 
 two steps:

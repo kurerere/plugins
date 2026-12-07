@@ -119,12 +119,16 @@ for (const entry of claudeMarketplace.plugins ?? []) {
 const manifestPaths = [
   ".cursor-plugin/plugin.json",
   ".claude-plugin/plugin.json",
+  ".antigravity-plugin/plugin.json",
+  ".devin-plugin/plugin.json",
   "plugin.json",
 ];
 const sources = new Map();
 for (const entry of [
   ...(marketplace.plugins ?? []),
   ...(claudeMarketplace.plugins ?? []),
+  { name: "pstack (antigravity)", source: "./harness/pstack/antigravity" },
+  { name: "pstack (devin)", source: "./harness/pstack/devin" },
 ]) {
   sources.set(resolve(root, entry.source), entry.name);
 }

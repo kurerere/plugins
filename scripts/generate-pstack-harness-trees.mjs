@@ -9,18 +9,171 @@ const PSTACK = join(ROOT, "pstack");
 const SKILLS = join(PSTACK, "skills");
 // Outside pstack/ so Cursor, which copies the whole plugin folder, does not install this tree too.
 const OUT = join(ROOT, "harness", "pstack");
-const TREE = "claude-code";
-const ADAPTER = "docs/harness/claude-code.md";
 const GUIDE = "docs/guide";
-const MANIFESTS = ["plugin.json", ".claude-plugin/plugin.json"];
 const COMMAND = "node scripts/generate-pstack-harness-trees.mjs";
 const GITHUB = "https://github.com/cursor/plugins";
 const LINK = /\]\(([^)\s]+)\)/g;
-const README = `# pstack harness tree
 
-This folder is generated from \`pstack/skills\`, \`pstack/agents\`, \`pstack/${GUIDE}\`, \`pstack/${ADAPTER}\`, \`pstack/README.md\`, \`pstack/LICENSE\`, and \`pstack/plugin.json\`. Do not edit it by hand.
+const SOURCE_MANIFEST = JSON.parse(readFileSync(join(PSTACK, "plugin.json"), "utf8"));
 
-Cursor uses \`pstack/\` directly, and Claude Code installs \`${TREE}/\`. The tree leaves out the rest of \`pstack/\`, such as \`pstack/automations\` and \`pstack/assets\`. A relative link to a pstack file that the tree leaves out points at that file on GitHub \`main\` instead.
+function splitFrontmatter(text) {
+  const match = text.match(/^---\n([\s\S]*?)\n---\n*([\s\S]*)$/);
+  if (!match) return { frontmatter: "", body: text };
+  return { frontmatter: match[1], body: match[2] };
+}
+
+function getFrontmatterLine(frontmatter, key) {
+  const match = frontmatter.match(new RegExp(`^${key}:(.*)$`, "m"));
+  return match ? `${key}:${match[1]}` : undefined;
+}
+
+function makeAntigravityManifest(source) {
+  return `${JSON.stringify(
+    {
+      $schema: "https://antigravity.google/schemas/v1/plugin.json",
+      name: source.name,
+      displayName: "pstack",
+      version: source.version,
+      description: source.description,
+      logo: "assets/logo.png",
+      suggestedPrompts: [
+        "/poteto-mode inspect this repo and explain how the core flow works",
+        "/interrogate review the current branch diff for real bugs",
+        "/poteto-help which skill or playbook fits my current task?",
+      ],
+      author: source.author,
+      homepage: source.homepage,
+      repository: source.repository,
+      license: source.license,
+      keywords: source.keywords,
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+function makeDevinManifest(source) {
+  return `${JSON.stringify(
+    {
+      $schema: source.$schema,
+      name: source.name,
+      version: source.version,
+      description: source.description,
+      logo: "assets/logo.png",
+      author: source.author,
+      homepage: source.homepage,
+      repository: source.repository,
+      license: source.license,
+      keywords: source.keywords,
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+function transformAgentMarkdown(rawText, { extraFrontmatterLines, bodyTransform }) {
+  const { frontmatter, body } = splitFrontmatter(rawText);
+  const nameLine = getFrontmatterLine(frontmatter, "name");
+  const descLine = getFrontmatterLine(frontmatter, "description");
+  const headerLines = [nameLine, descLine, ...extraFrontmatterLines].filter(Boolean);
+  const nextBody = bodyTransform ? bodyTransform(body) : body;
+  return `---\n${headerLines.join("\n")}\n---\n\n${nextBody}`;
+}
+
+const TARGETS = [
+  {
+    name: "Claude Code",
+    tree: "claude-code",
+    adapter: "docs/harness/claude-code.md",
+    manifests: ["plugin.json", ".claude-plugin/plugin.json"],
+    includeAssets: false,
+    renderManifest: () => readFileSync(join(PSTACK, "plugin.json")),
+    renderAgent: (_path, entry) => entry,
+    adapterLine:
+      "In Claude Code, read [the Claude Code adapter](../../docs/harness/claude-code.md) once per session before you follow this skill. " +
+      "It maps the Cursor names in pstack skills to Claude Code.",
+  },
+  {
+    name: "Antigravity",
+    tree: "antigravity",
+    adapter: "docs/harness/antigravity.md",
+    manifests: ["plugin.json", ".antigravity-plugin/plugin.json"],
+    includeAssets: true,
+    renderManifest: () => Buffer.from(makeAntigravityManifest(SOURCE_MANIFEST)),
+    renderAgent: (relPath, entry) => {
+      const raw = entry.bytes.toString("utf8");
+      if (relPath === "agents/poteto-agent.md") {
+        const transformed = transformAgentMarkdown(raw, {
+          extraFrontmatterLines: [
+            "model: inherit",
+            "subagent: true",
+            "mainAgent: false",
+            "inheritMcp: true",
+            "inheritCustomizations: true",
+          ],
+          bodyTransform: (body) =>
+            body
+              .replaceAll("~/.cursor/plugins/", "~/.gemini/config/plugins/")
+              .replaceAll(".cursor-plugin/plugin.json", "plugin.json"),
+        });
+        return { bytes: Buffer.from(transformed), executable: entry.executable };
+      }
+      if (relPath === "agents/comment-sicko.md") {
+        const transformed = transformAgentMarkdown(raw, {
+          extraFrontmatterLines: [
+            "model: inherit",
+            "subagent: true",
+            "mainAgent: false",
+            "inheritMcp: false",
+            "inheritCustomizations: true",
+          ],
+        });
+        return { bytes: Buffer.from(transformed), executable: entry.executable };
+      }
+      return entry;
+    },
+    adapterLine:
+      "In Antigravity, read [the Antigravity adapter](../../docs/harness/antigravity.md) once per session before you follow this skill. " +
+      "It maps the Cursor names in pstack skills to Antigravity.",
+  },
+  {
+    name: "Devin",
+    tree: "devin",
+    adapter: "docs/harness/devin.md",
+    manifests: ["plugin.json", ".devin-plugin/plugin.json"],
+    includeAssets: true,
+    renderManifest: () => Buffer.from(makeDevinManifest(SOURCE_MANIFEST)),
+    renderAgent: (relPath, entry) => {
+      const raw = entry.bytes.toString("utf8");
+      if (relPath === "agents/poteto-agent.md") {
+        const transformed = transformAgentMarkdown(raw, {
+          extraFrontmatterLines: [],
+          bodyTransform: (body) =>
+            body
+              .replace("`~/.cursor/plugins/`", "the current plugin directory or `~/.config/devin/plugins/`")
+              .replaceAll(".cursor-plugin/plugin.json", "plugin.json"),
+        });
+        return { bytes: Buffer.from(transformed), executable: entry.executable };
+      }
+      return entry;
+    },
+    adapterLine:
+      "In Devin, read [the Devin adapter](../../docs/harness/devin.md) once per session before you follow this skill. " +
+      "It maps the Cursor names in pstack skills to Devin.",
+  },
+];
+
+const README = `# pstack harness trees
+
+This folder is generated from \`pstack/skills\`, \`pstack/agents\`, \`pstack/${GUIDE}\`, \`pstack/docs/harness/\`, \`pstack/README.md\`, \`pstack/LICENSE\`, and \`pstack/plugin.json\`. Do not edit it by hand.
+
+Cursor uses \`pstack/\` directly. Generated trees live under \`harness/pstack/\`:
+
+- \`claude-code/\` — Claude Code plugin tree (leaves out \`pstack/automations\` and \`pstack/assets\`).
+- \`antigravity/\` — Antigravity native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, and \`.antigravity-plugin/plugin.json\`).
+- \`devin/\` — Devin native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, and \`.devin-plugin/plugin.json\`).
+
+A relative link to a pstack file that a generated tree leaves out points at that file on GitHub \`main\` instead.
 
 After editing those sources, run \`${COMMAND}\` from the repository root and commit the result.
 `;
@@ -96,9 +249,14 @@ for (const [skill, { usesCursorNames, wrap }] of classes) {
   if (name !== skill) problems.push(`skills/${skill}/SKILL.md has name ${JSON.stringify(name ?? "")}, not its folder name ${skill}`);
   if (!SKILL_NAME.test(skill) || skill.length > 64) problems.push(`skills/${skill} is not lowercase words joined by hyphens, at most 64 characters`);
 }
-const adapter = readFileSync(join(PSTACK, ADAPTER), "utf8");
-for (const [key, using] of users) {
-  if (!adapter.includes(key)) problems.push(`Claude Code adapter has no row for ${key}, used by ${using.join(", ")}`);
+
+for (const target of TARGETS) {
+  const adapterText = readFileSync(join(PSTACK, target.adapter), "utf8");
+  for (const [key, using] of users) {
+    if (!adapterText.includes(key)) {
+      problems.push(`${target.name} adapter (${target.adapter}) has no row for ${key}, used by ${using.join(", ")}`);
+    }
+  }
 }
 for (const problem of problems) console.log(`FAIL ${problem}`);
 if (problems.length > 0) process.exit(1);
@@ -115,50 +273,56 @@ function has(files, path) {
   return files.has(path) || [...files.keys()].some((key) => key.startsWith(`${path}/`));
 }
 
-function render() {
-  // Skills read the adapter, the guide, and the README at runtime, so Claude Code never fetches them.
+function renderTarget(target) {
   const copies = [
     ...walk(SKILLS),
     ...walk(join(PSTACK, "agents")),
     ...walk(join(PSTACK, GUIDE)),
-    join(PSTACK, ADAPTER),
+    ...(target.includeAssets ? walk(join(PSTACK, "assets")) : []),
+    join(PSTACK, target.adapter),
     join(PSTACK, "README.md"),
   ];
-  const files = new Map(copies.map((path) => [relative(PSTACK, path), file(path)]));
-  const line =
-    `In Claude Code, read [the Claude Code adapter](../../${ADAPTER}) once per session before you follow this skill. ` +
-    "It maps the Cursor names in pstack skills to Claude Code.";
+  const files = new Map(
+    copies.map((path) => {
+      const rel = relative(PSTACK, path);
+      const entry = file(path);
+      return [rel, rel.startsWith("agents/") ? target.renderAgent(rel, entry) : entry];
+    }),
+  );
   for (const [skill, { wrap }] of classes) {
     const path = `skills/${skill}/SKILL.md`;
     const text = files.get(path).bytes.toString("utf8");
-    if (wrap) files.get(path).bytes = Buffer.from(text.replace(/^(# .*)\n+/m, `$1\n\n${line}\n\n`));
+    if (wrap) files.get(path).bytes = Buffer.from(text.replace(/^(# .*)\n+/m, `$1\n\n${target.adapterLine}\n\n`));
   }
   files.set("LICENSE", file(join(PSTACK, "LICENSE")));
-  for (const manifest of MANIFESTS) files.set(manifest, file(join(PSTACK, "plugin.json")));
+  const manifestBytes = target.renderManifest();
+  for (const manifest of target.manifests) files.set(manifest, { bytes: manifestBytes, executable: false });
   for (const [path, entry] of files) {
     if (!path.endsWith(".md")) continue;
     const text = entry.bytes.toString("utf8").replace(LINK, (link, href) => {
-      const target = resolve(path, href);
-      if (!target || target.split("/")[0] === ".." || has(files, target)) return link;
-      const kind = statSync(join(PSTACK, target)).isDirectory() ? "tree" : "blob";
-      return `](${GITHUB}/${kind}/main/pstack/${target}${href.slice(href.search(/[#?]|$/))})`;
+      const targetPath = resolve(path, href);
+      if (!targetPath || targetPath.split("/")[0] === ".." || has(files, targetPath)) return link;
+      const kind = statSync(join(PSTACK, targetPath)).isDirectory() ? "tree" : "blob";
+      return `](${GITHUB}/${kind}/main/pstack/${targetPath}${href.slice(href.search(/[#?]|$/))})`;
     });
     entry.bytes = Buffer.from(text);
   }
   return files;
 }
 
-// Claude Code installs only the tree, so a relative link that works from pstack/ has to work inside the tree too.
-// Links to pstack files that the tree leaves out already point at GitHub, so a failure here is a link that leaves pstack/.
-const files = render();
 const rendered = new Map([["README.md", { bytes: Buffer.from(README), executable: false }]]);
 const dangling = [];
-for (const [path, entry] of files) {
-  rendered.set(`${TREE}/${path}`, entry);
-  if (!path.endsWith(".md")) continue;
-  for (const [, href] of entry.bytes.toString("utf8").matchAll(LINK)) {
-    const target = resolve(path, href);
-    if (target && !has(files, target)) dangling.push(`harness/pstack/${TREE}/${path} links to ${href}, which is not in the tree`);
+for (const target of TARGETS) {
+  const files = renderTarget(target);
+  for (const [path, entry] of files) {
+    rendered.set(`${target.tree}/${path}`, entry);
+    if (!path.endsWith(".md")) continue;
+    for (const [, href] of entry.bytes.toString("utf8").matchAll(LINK)) {
+      const targetPath = resolve(path, href);
+      if (targetPath && !has(files, targetPath)) {
+        dangling.push(`harness/pstack/${target.tree}/${path} links to ${href}, which is not in the tree`);
+      }
+    }
   }
 }
 for (const link of dangling) console.log(`FAIL ${link}`);
@@ -184,5 +348,5 @@ if (process.argv.includes("--check")) {
     chmodSync(join(OUT, path), executable ? 0o755 : 0o644);
   }
   const wrapped = [...classes.values()].filter(({ wrap }) => wrap).length;
-  console.log(`${skills.length} skills, ${wrapped} SKILL.md files with the adapter line`);
+  console.log(`${skills.length} skills, ${wrapped} SKILL.md files with the adapter line across ${TARGETS.length} targets`);
 }
