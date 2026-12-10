@@ -7,6 +7,7 @@ Cursor uses `pstack/` directly. Generated trees live under `harness/pstack/`:
 - `claude-code/` — Claude Code plugin tree (leaves out `pstack/automations` and `pstack/assets`).
 - `antigravity/` — Antigravity native plugin tree (includes `assets/logo.png`, adapted `agents/`, and `.antigravity-plugin/plugin.json`).
 - `devin/` — Devin native plugin tree (includes `assets/logo.png`, adapted `agents/`, and `.devin-plugin/plugin.json`).
+- `pi/` — Pi native package tree (leaves out `pstack/automations` and `pstack/assets`, includes adapted `agents/` and `package.json` with `pi.skills`).
 
 A relative link to a pstack file that a generated tree leaves out points at that file on GitHub `main` instead.
 

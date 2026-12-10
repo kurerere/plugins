@@ -41,6 +41,14 @@ devin plugins install kurerere/plugins#harness/pstack/devin
 
 devin prefixes plugin skills (for example `/pstack:poteto-mode`), and the [devin adapter](./docs/harness/devin.md) maps cursor tools, subagents, and cloud-session fallbacks.
 
+in pi, install the generated native pi package at `harness/pstack/pi`:
+
+```bash
+pi install ./harness/pstack/pi
+```
+
+pi exposes skills via its `skill:` command prefix, and the [pi adapter](https://github.com/cursor/plugins/blob/main/pstack/docs/harness/pi.md) maps cursor tools, `acp_delegate` subagents, paths, and model inheritance.
+
 ## get started
 
 two steps:

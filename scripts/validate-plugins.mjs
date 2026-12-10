@@ -122,6 +122,7 @@ const manifestPaths = [
   ".antigravity-plugin/plugin.json",
   ".devin-plugin/plugin.json",
   "plugin.json",
+  "package.json",
 ];
 const sources = new Map();
 for (const entry of [
@@ -129,8 +130,26 @@ for (const entry of [
   ...(claudeMarketplace.plugins ?? []),
   { name: "pstack (antigravity)", source: "./harness/pstack/antigravity" },
   { name: "pstack (devin)", source: "./harness/pstack/devin" },
+  { name: "pstack (pi)", source: "./harness/pstack/pi" },
 ]) {
   sources.set(resolve(root, entry.source), entry.name);
+}
+
+const piPackagePath = resolve(root, "harness/pstack/pi/package.json");
+const pstackSourcePluginPath = resolve(root, "pstack/plugin.json");
+if (!existsSync(piPackagePath)) {
+  fail('Plugin "pstack (pi)": missing harness/pstack/pi/package.json');
+} else {
+  const piPackage = loadJSON(piPackagePath);
+  const pstackSource = loadJSON(pstackSourcePluginPath);
+  if (!Array.isArray(piPackage.pi?.skills) || piPackage.pi.skills.length === 0) {
+    fail('Plugin "pstack (pi)": harness/pstack/pi/package.json must declare non-empty pi.skills');
+  }
+  if (piPackage.version !== pstackSource.version) {
+    fail(
+      `Plugin "pstack (pi)": package.json version "${piPackage.version}" does not match pstack/plugin.json version "${pstackSource.version}"`
+    );
+  }
 }
 
 for (const [pluginDir, name] of sources) {

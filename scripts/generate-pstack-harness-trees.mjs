@@ -71,6 +71,27 @@ function makeDevinManifest(source) {
   )}\n`;
 }
 
+function makePiManifest(source) {
+  const keywords = ["pi-package", ...(source.keywords ?? []).filter((k) => k !== "pi-package")];
+  return `${JSON.stringify(
+    {
+      name: source.name,
+      version: source.version,
+      description: source.description,
+      author: source.author,
+      homepage: source.homepage,
+      repository: source.repository,
+      license: source.license,
+      keywords,
+      pi: {
+        skills: ["./skills"],
+      },
+    },
+    null,
+    2,
+  )}\n`;
+}
+
 function transformAgentMarkdown(rawText, { extraFrontmatterLines, bodyTransform }) {
   const { frontmatter, body } = splitFrontmatter(rawText);
   const nameLine = getFrontmatterLine(frontmatter, "name");
@@ -161,6 +182,31 @@ const TARGETS = [
       "In Devin, read [the Devin adapter](../../docs/harness/devin.md) once per session before you follow this skill. " +
       "It maps the Cursor names in pstack skills to Devin.",
   },
+  {
+    name: "Pi",
+    tree: "pi",
+    adapter: "docs/harness/pi.md",
+    manifests: ["package.json"],
+    includeAssets: false,
+    renderManifest: () => Buffer.from(makePiManifest(SOURCE_MANIFEST)),
+    renderAgent: (relPath, entry) => {
+      const raw = entry.bytes.toString("utf8");
+      if (relPath === "agents/poteto-agent.md") {
+        const transformed = transformAgentMarkdown(raw, {
+          extraFrontmatterLines: [],
+          bodyTransform: (body) =>
+            body
+              .replace("`~/.cursor/plugins/`", "the installed Pi package root (declared in `~/.pi/agent/settings.json` or `.pi/settings.json`)")
+              .replaceAll(".cursor-plugin/plugin.json", "package.json"),
+        });
+        return { bytes: Buffer.from(transformed), executable: entry.executable };
+      }
+      return entry;
+    },
+    adapterLine:
+      "In Pi, read [the Pi adapter](../../docs/harness/pi.md) once per session before you follow this skill. " +
+      "It maps the Cursor names in pstack skills to Pi.",
+  },
 ];
 
 const README = `# pstack harness trees
@@ -172,6 +218,7 @@ Cursor uses \`pstack/\` directly. Generated trees live under \`harness/pstack/\`
 - \`claude-code/\` — Claude Code plugin tree (leaves out \`pstack/automations\` and \`pstack/assets\`).
 - \`antigravity/\` — Antigravity native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, and \`.antigravity-plugin/plugin.json\`).
 - \`devin/\` — Devin native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, and \`.devin-plugin/plugin.json\`).
+- \`pi/\` — Pi native package tree (leaves out \`pstack/automations\` and \`pstack/assets\`, includes adapted \`agents/\` and \`package.json\` with \`pi.skills\`).
 
 A relative link to a pstack file that a generated tree leaves out points at that file on GitHub \`main\` instead.
 
