@@ -49,12 +49,14 @@ pi install ./harness/pstack/pi
 
 pi exposes skills via its `skill:` command prefix, and the [pi adapter](https://github.com/cursor/plugins/blob/main/pstack/docs/harness/pi.md) maps cursor tools, `acp_delegate` subagents, paths, and model inheritance.
 
-in codex, install the generated native plugin tree from a repository checkout at `harness/pstack/codex`:
+in codex, install the generated native plugin tree from github:
 
 ```bash
-codex plugin marketplace add ./harness/pstack/codex
+codex plugin marketplace add kurerere/plugins --sparse .agents/plugins --sparse harness/pstack/codex
 codex plugin add pstack@pstack
 ```
+
+for local development, use `codex plugin marketplace add ./harness/pstack/codex` from a repository checkout instead.
 
 codex prefixes plugin skills, so `/poteto-mode` is `$pstack:poteto-mode`, and the [codex adapter](https://github.com/cursor/plugins/blob/main/pstack/docs/harness/codex.md) maps cursor tools, `spawn_agent` subagents, paths, and model inheritance.
 
