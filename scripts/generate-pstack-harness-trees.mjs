@@ -92,6 +92,67 @@ function makePiManifest(source) {
   )}\n`;
 }
 
+function makeCodexManifest(source) {
+  const keywords = ["codex-plugin", ...(source.keywords ?? []).filter((k) => k !== "codex-plugin")];
+  return `${JSON.stringify(
+    {
+      name: source.name,
+      version: source.version,
+      description: source.description,
+      author: source.author,
+      homepage: source.homepage,
+      repository: source.repository,
+      license: source.license,
+      keywords,
+      skills: "./skills/",
+      interface: {
+        displayName: "pstack",
+        shortDescription: "Rigorous agent workflows you can parallelize with confidence.",
+        longDescription: source.description,
+        developerName: source.author.name,
+        category: "Developer Tools",
+        capabilities: ["Interactive", "Read", "Write"],
+        defaultPrompt: [
+          "$pstack:poteto-mode inspect this repo and explain how the core flow works",
+          "$pstack:interrogate review the current branch diff for real bugs",
+          "$pstack:poteto-help which skill or playbook fits my current task?",
+        ],
+        websiteURL: source.homepage,
+        logo: "./assets/logo.png",
+      },
+    },
+    null,
+    2,
+  )}\n`;
+}
+
+function makeCodexMarketplace(source) {
+  return `${JSON.stringify(
+    {
+      name: source.name,
+      interface: {
+        displayName: "pstack",
+      },
+      plugins: [
+        {
+          name: source.name,
+          source: {
+            source: "local",
+            path: ".",
+          },
+          policy: {
+            installation: "AVAILABLE",
+            authentication: "ON_INSTALL",
+          },
+          category: "Developer Tools",
+        },
+      ],
+    },
+    null,
+    2,
+  )}\n`;
+}
+
 function transformAgentMarkdown(rawText, { extraFrontmatterLines, bodyTransform }) {
   const { frontmatter, body } = splitFrontmatter(rawText);
   const nameLine = getFrontmatterLine(frontmatter, "name");
@@ -207,6 +268,37 @@ const TARGETS = [
       "In Pi, read [the Pi adapter](../../docs/harness/pi.md) once per session before you follow this skill. " +
       "It maps the Cursor names in pstack skills to Pi.",
   },
+  {
+    name: "Codex",
+    tree: "codex",
+    adapter: "docs/harness/codex.md",
+    manifests: [".codex-plugin/plugin.json"],
+    includeAssets: true,
+    renderManifest: () => Buffer.from(makeCodexManifest(SOURCE_MANIFEST)),
+    renderExtras: () => ({
+      ".agents/plugins/marketplace.json": Buffer.from(makeCodexMarketplace(SOURCE_MANIFEST)),
+    }),
+    renderAgent: (relPath, entry) => {
+      const raw = entry.bytes.toString("utf8");
+      if (relPath === "agents/poteto-agent.md") {
+        const transformed = transformAgentMarkdown(raw, {
+          extraFrontmatterLines: [],
+          bodyTransform: (body) =>
+            body
+              .replace(
+                "`~/.cursor/plugins/`",
+                "`$CODEX_HOME/plugins/cache/` or the local pstack plugin root",
+              )
+              .replaceAll(".cursor-plugin/plugin.json", ".codex-plugin/plugin.json"),
+        });
+        return { bytes: Buffer.from(transformed), executable: entry.executable };
+      }
+      return entry;
+    },
+    adapterLine:
+      "In Codex, read [the Codex adapter](../../docs/harness/codex.md) once per session before you follow this skill. " +
+      "It maps the Cursor names in pstack skills to Codex.",
+  },
 ];
 
 const README = `# pstack harness trees
@@ -219,6 +311,7 @@ Cursor uses \`pstack/\` directly. Generated trees live under \`harness/pstack/\`
 - \`antigravity/\` — Antigravity native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, and \`.antigravity-plugin/plugin.json\`).
 - \`devin/\` — Devin native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, and \`.devin-plugin/plugin.json\`).
 - \`pi/\` — Pi native package tree (leaves out \`pstack/automations\` and \`pstack/assets\`, includes adapted \`agents/\` and \`package.json\` with \`pi.skills\`).
+- \`codex/\` — Codex native plugin tree (includes \`assets/logo.png\`, adapted \`agents/\`, \`.codex-plugin/plugin.json\`, and a local \`.agents/plugins/marketplace.json\`).
 
 A relative link to a pstack file that a generated tree leaves out points at that file on GitHub \`main\` instead.
 
@@ -344,6 +437,9 @@ function renderTarget(target) {
   files.set("LICENSE", file(join(PSTACK, "LICENSE")));
   const manifestBytes = target.renderManifest();
   for (const manifest of target.manifests) files.set(manifest, { bytes: manifestBytes, executable: false });
+  for (const [path, bytes] of Object.entries(target.renderExtras?.() ?? {})) {
+    files.set(path, { bytes, executable: false });
+  }
   for (const [path, entry] of files) {
     if (!path.endsWith(".md")) continue;
     const text = entry.bytes.toString("utf8").replace(LINK, (link, href) => {

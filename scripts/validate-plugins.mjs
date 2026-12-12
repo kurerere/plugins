@@ -121,6 +121,7 @@ const manifestPaths = [
   ".claude-plugin/plugin.json",
   ".antigravity-plugin/plugin.json",
   ".devin-plugin/plugin.json",
+  ".codex-plugin/plugin.json",
   "plugin.json",
   "package.json",
 ];
@@ -131,6 +132,7 @@ for (const entry of [
   { name: "pstack (antigravity)", source: "./harness/pstack/antigravity" },
   { name: "pstack (devin)", source: "./harness/pstack/devin" },
   { name: "pstack (pi)", source: "./harness/pstack/pi" },
+  { name: "pstack (codex)", source: "./harness/pstack/codex" },
 ]) {
   sources.set(resolve(root, entry.source), entry.name);
 }
@@ -148,6 +150,22 @@ if (!existsSync(piPackagePath)) {
   if (piPackage.version !== pstackSource.version) {
     fail(
       `Plugin "pstack (pi)": package.json version "${piPackage.version}" does not match pstack/plugin.json version "${pstackSource.version}"`
+    );
+  }
+}
+
+const codexPackagePath = resolve(root, "harness/pstack/codex/.codex-plugin/plugin.json");
+if (!existsSync(codexPackagePath)) {
+  fail('Plugin "pstack (codex)": missing harness/pstack/codex/.codex-plugin/plugin.json');
+} else {
+  const codexPackage = loadJSON(codexPackagePath);
+  const pstackSource = loadJSON(pstackSourcePluginPath);
+  if (typeof codexPackage.skills !== "string" || codexPackage.skills.length === 0) {
+    fail('Plugin "pstack (codex)": .codex-plugin/plugin.json must declare non-empty skills');
+  }
+  if (codexPackage.version !== pstackSource.version) {
+    fail(
+      `Plugin "pstack (codex)": version "${codexPackage.version}" does not match pstack/plugin.json version "${pstackSource.version}"`
     );
   }
 }
